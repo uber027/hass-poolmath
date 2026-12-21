@@ -16,7 +16,7 @@ Status terms: **Implemented** means present in the branch; **Verified** means ex
 | H1 | Historical chemistry synchronization | In progress | Not run | Verified share-code endpoint `https://api.poolmathapp.com/share/{share_code}.json?recentLogs=100` returned 87 records in one authorized sample: 73 chemistry, 12 additions, 2 maintenance. Exact fields, pagination, limits, ordering, edits and deletion semantics remain unverified. Current-pool endpoint did not return equivalent history with this parameter. |
 | H2 | Chemical additions and maintenance tracking | Not started | Not run | Depends on verified history schema |
 | S1 | SWG production intelligence | Not started | Not run | Generic read-only calculations; no automatic control |
-| Q1 | Isolated automated QA, CI, HACS, Hassfest, compatibility | In progress | Local suite and hosted pytest passed | Hassfest flagged the redundant aiohttp requirement, which has been removed. Hosted validation after the fix, HACS, and live acceptance remain pending. |
+| Q1 | Isolated automated QA, CI, HACS, Hassfest, compatibility | In progress | Local suite and hosted pytest passed | Hassfest flagged the redundant aiohttp requirement, which has been removed. Hosted pytest and Hassfest passed on `71bf261`. HACS and live acceptance remain pending. |
 | D1 | User/developer docs and changelog | In progress | Not applicable | Document only behavior confirmed in code |
 | U1 | Focused upstream contribution preparation | Not started | Not applicable | No upstream PRs without Jason's approval |
 | L1 | Versioned HACS release preparation | Not started | Not applicable | No release publication without Jason's approval |
@@ -35,6 +35,17 @@ The local suite passed with 97 tests and 7 subtests on Python 3.13 and Home Assi
 New entries save the share code in Home Assistant options. Existing entries can add or replace it through Configure after the integration verifies the pool identity. Entries without the code continue to work. Diagnostics redact share credentials and report exception types. The history request uses the verified share endpoint with `recentLogs=100` and validates the returned pool identity. It is currently exercised only with synthetic responses and is separate from polling.
 
 Local verification after these changes passed 104 tests and 7 subtests. Next checkpoint: confirm the response envelope and record fields with a sanitized schema sample, then implement parsing and deduplication.
+
+
+## Collect a history schema sample
+
+Run the following from the repository in a private interactive terminal with Python 3. It makes one read request to the verified Pool Math endpoint and uses only the Python standard library.
+
+```sh
+python3 scripts/inspect_history_schema.py > poolmath-schema.json
+```
+
+Enter the share code at the hidden prompt. The terminal lists candidate JSON keys, which may include private identifiers. Enter only field names that belong to the schema. Preview the generated JSON before sharing it. The report contains the approved field names, nesting, distinct array member shapes, and value types. Keep the terminal transcript and raw response private. If you already have a local response, use `--input /path/to/private-response.json` to skip the request. Record category values, pagination behavior, and edit and deletion semantics still need separate confirmation.
 
 ## Change log
 
