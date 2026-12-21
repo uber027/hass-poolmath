@@ -126,6 +126,38 @@
       "swg_cell_percent": {
         "name": "SWG Cell Percentage"
       }
+    },
+    "binary_sensor": {
+      "fc_problem": {
+        "name": "Free Chlorine Problem"
+      },
+      "cc_problem": {
+        "name": "Combined Chlorine Problem"
+      },
+      "ph_problem": {
+        "name": "pH Problem"
+      },
+      "ta_problem": {
+        "name": "Total Alkalinity Problem"
+      },
+      "ch_problem": {
+        "name": "Calcium Hardness Problem"
+      },
+      "cya_problem": {
+        "name": "Cyanuric Acid Problem"
+      },
+      "salt_problem": {
+        "name": "Salt Problem"
+      },
+      "bor_problem": {
+        "name": "Borate Problem"
+      },
+      "borate_problem": {
+        "name": "Borate Problem"
+      },
+      "csi_problem": {
+        "name": "Calcite Saturation Index Problem"
+      }
     }
   },
   "selector": {
