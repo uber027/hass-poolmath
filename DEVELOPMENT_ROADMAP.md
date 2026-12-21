@@ -8,12 +8,12 @@ Status terms: **Implemented** means present in the branch; **Verified** means ex
 
 | ID | Work | Status | Test status | Dependencies / notes |
 |---|---|---|---|---|
-| R1 | Reliability, API validation, retry/backoff, and HA compatibility | In progress | Existing synthetic reliability tests present; not run this session | Latest commit claims ISO/epoch timestamp support; verify implementation and tests |
-| R2 | Privacy-safe diagnostics and logging | In progress | Not run | Coordinator currently logs exception text; audit for identifiers/secrets |
+| R1 | Reliability, API validation, retry/backoff, and HA compatibility | In progress | Existing reliability tests present; not run here | Timestamp conversion exists in sensor.py; expand focused test verification when isolated runner is available |
+| R2 | Privacy-safe diagnostics and logging | In progress | Regression test added, not run here | Coordinator now omits exception details from logs and UpdateFailed messages; broader audit remains |
 | C1 | Pool configuration parsing, enums, units, and entities | In progress | Existing integration tests present; not run | Verify mappings from authoritative evidence; preserve unknown values |
-| T1 | TFP chemistry targets and dynamic target validation | In progress | Existing target code present; not run | Current FC defaults are generic and explicitly comment that they vary with CYA |
+| T1 | TFP chemistry targets and dynamic target validation | In progress | Regression test added, not run here | Current FC defaults remain generic; authoritative CYA/surface guidance research still required |
 | M1 | Per-measurement freshness | In progress | Not run | API refresh time is separate from measurement timestamps |
-| H1 | Historical chemistry synchronization | Not started | Not run | Requires verified share/history endpoint and secure share-code migration |
+| H1 | Historical chemistry synchronization | Blocked | Not run | Task brief references a previously verified history endpoint, but no endpoint/schema evidence is present in current context or repository; do not guess. Need endpoint documentation or a sanitized sample schema. |
 | H2 | Chemical additions and maintenance tracking | Not started | Not run | Depends on verified history schema |
 | S1 | SWG production intelligence | Not started | Not run | Generic read-only calculations; no automatic control |
 | Q1 | Isolated automated QA, CI, HACS, Hassfest, compatibility | In progress | Present tests/workflow not run here | Do not install dependencies in production HA |
@@ -30,7 +30,7 @@ Status terms: **Implemented** means present in the branch; **Verified** means ex
 
 ## Checkpoint
 
-At this checkpoint no roadmap implementation changes have been committed beyond this file. The current execution environment initially mounted no Git checkout; use GitHub connector operations to inspect and change the branch. Do not report tests as run unless a test runner actually executes. Next: inspect timestamp handling and coordinator logging; verify API history availability before implementing historical features; proceed with independent, evidence-backed work while documenting blockers.
+The current execution environment has no mounted Git checkout or local test runner. Changes are being applied with sequential GitHub connector commits to the development branch. GitHub currently reports no workflow runs for the repository, and the configured CI only runs Hassfest (no pytest job). Do not report tests as run unless a test runner actually executes. History implementation remains blocked on a verified endpoint/schema.
 
 ## Change log
 
