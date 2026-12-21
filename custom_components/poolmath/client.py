@@ -330,17 +330,17 @@ class PoolMathClient:
         attributes: dict[str, Any] = {}
         if pool := parse_pool(json_data):
             overview = pool.get('overview')
-            if overview and (timestamp := overview.get(f'{measurement}Ts')):
+            if overview and (timestamp := overview.get(f'{measurement}Ts')) is not None:
                 attributes[ATTR_LAST_UPDATED] = timestamp
 
-            if target := pool.get(f'{measurement}Target'):
+            if (target := pool.get(f'{measurement}Target')) is not None:
                 attributes['target'] = target
                 attributes[ATTR_TARGET_SOURCE] = 'tfp'
 
-            if target_min := pool.get(f'{measurement}Min'):
+            if (target_min := pool.get(f'{measurement}Min')) is not None:
                 attributes[ATTR_TARGET_MIN] = target_min
 
-            if target_max := pool.get(f'{measurement}Max'):
+            if (target_max := pool.get(f'{measurement}Max')) is not None:
                 attributes[ATTR_TARGET_MAX] = target_max
 
         return attributes
