@@ -120,17 +120,17 @@ async def _process_share_url(
         if not user_id or not pool_id:
             return flow.async_show_form(
                 step_id=step_id,
-                data_schema=_build_share_url_schema(),
-                description_placeholders={
-                    'suggested_values': _build_suggested_values(
+                data_schema=flow.add_suggested_values_to_schema(
+                    _build_share_url_schema(),
+                    _build_suggested_values(
                         share_url=share_url,
                         name=user_input.get(CONF_NAME, default_name),
                         target=user_input.get(CONF_TARGET, DEFAULT_TARGET),
                         scan_interval=user_input.get(
                             CONF_SCAN_INTERVAL, DEFAULT_UPDATE_INTERVAL
                         ),
-                    )
-                },
+                    ),
+                ),
                 errors={'base': 'invalid_share_url'},
             )
 
@@ -148,17 +148,17 @@ async def _process_share_url(
         LOG.exception('Error processing Pool Math share URL')
         return flow.async_show_form(
             step_id=step_id,
-            data_schema=_build_share_url_schema(),
-            description_placeholders={
-                'suggested_values': _build_suggested_values(
+            data_schema=flow.add_suggested_values_to_schema(
+                _build_share_url_schema(),
+                _build_suggested_values(
                     share_url=share_url,
                     name=user_input.get(CONF_NAME, default_name),
                     target=user_input.get(CONF_TARGET, DEFAULT_TARGET),
                     scan_interval=user_input.get(
                         CONF_SCAN_INTERVAL, DEFAULT_UPDATE_INTERVAL
                     ),
-                )
-            },
+                ),
+            ),
             errors={'base': 'unknown_error'},
         )
 
@@ -169,14 +169,14 @@ def _initial_form(
     """Return flow form for user step id (initial config)."""
     return flow.async_show_form(
         step_id='user',
-        data_schema=_build_share_url_schema(),
-        description_placeholders={
-            'suggested_values': _build_suggested_values(
+        data_schema=flow.add_suggested_values_to_schema(
+            _build_share_url_schema(),
+            _build_suggested_values(
                 name=DEFAULT_NAME,
                 target=DEFAULT_TARGET,
                 scan_interval=DEFAULT_UPDATE_INTERVAL,
-            )
-        },
+            ),
+        ),
     )
 
 
@@ -191,14 +191,14 @@ def _configure_form(
 
     return flow.async_show_form(
         step_id='configure',
-        data_schema=_build_share_url_schema(),
-        description_placeholders={
-            'suggested_values': _build_suggested_values(
+        data_schema=flow.add_suggested_values_to_schema(
+            _build_share_url_schema(),
+            _build_suggested_values(
                 name=name,
                 target=target,
                 scan_interval=scan_interval,
-            )
-        },
+            ),
+        ),
     )
 
 
@@ -226,7 +226,7 @@ class PoolMathOptionsFlow(OptionsFlow):
                     self, 'configure', share_url, user_input
                 )
 
-                if isinstance(result, dict):
+                if isinstance(result, dict) and CONF_USER_ID in result and CONF_POOL_ID in result:
                     # check if pool identity changed - block if so
                     existing_user_id = self.config_entry.options.get(
                         CONF_USER_ID, self.config_entry.data.get(CONF_USER_ID)
@@ -287,7 +287,7 @@ class PoolMathFlowHandler(ConfigFlow, domain=DOMAIN):
             try:
                 result = await _process_share_url(self, 'user', share_url, user_input)
 
-                if isinstance(result, dict):
+                if isinstance(result, dict) and CONF_USER_ID in result and CONF_POOL_ID in result:
                     user_id = result[CONF_USER_ID]
                     pool_id = result[CONF_POOL_ID]
 
@@ -302,17 +302,17 @@ class PoolMathFlowHandler(ConfigFlow, domain=DOMAIN):
                 LOG.exception('Error processing Pool Math share URL')
                 return self.async_show_form(
                     step_id='user',
-                    data_schema=_build_share_url_schema(),
-                    description_placeholders={
-                        'suggested_values': _build_suggested_values(
+                    data_schema=self.add_suggested_values_to_schema(
+                        _build_share_url_schema(),
+                        _build_suggested_values(
                             share_url=share_url,
                             name=user_input.get(CONF_NAME, DEFAULT_NAME),
                             target=user_input.get(CONF_TARGET, DEFAULT_TARGET),
                             scan_interval=user_input.get(
                                 CONF_SCAN_INTERVAL, DEFAULT_UPDATE_INTERVAL
                             ),
-                        )
-                    },
+                        ),
+                    ),
                     errors={'base': 'unknown_error'},
                 )
 
