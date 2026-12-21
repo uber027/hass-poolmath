@@ -95,7 +95,7 @@ async def test_coordinator_update_unexpected_error(
     mock_config: PoolMathConfig,
 ) -> None:
     """Test coordinator handles unexpected errors."""
-    mock_client.async_get_json.side_effect = ValueError('Unexpected error')
+    mock_client.async_get_json.side_effect = ValueError('private-share-code')
 
     coordinator = PoolMathUpdateCoordinator(hass, mock_client, mock_config)
 
@@ -103,6 +103,7 @@ async def test_coordinator_update_unexpected_error(
         await coordinator.async_refresh()
 
     assert 'Unexpected' in str(exc_info.value)
+    assert 'private-share-code' not in str(exc_info.value)
 
 
 async def test_coordinator_extracts_last_updated(
@@ -130,3 +131,20 @@ async def test_coordinator_extracts_last_updated(
     await coordinator.async_refresh()
 
     assert coordinator.data.last_updated == '2024-01-01T12:00:00Z'
+
+
+async def test_invalid_target_clears_previous_range_state(
+    hass: HomeAssistant,
+    mock_client: MagicMock,
+    mock_config: PoolMathConfig,
+) -> None:
+    """Invalid or missing target data must not leave stale range state."""
+    coordinator = PoolMathUpdateCoordinator(hass, mock_client, mock_config)
+    coordinator._previous_in_range['fc'] = True
+
+    coordinator._check_and_fire_events(
+        {'pools': [{'pool': {'overview': {'fc': 5.0}, 'fcMin': 8, 'fcMax': 3}}]}
+    )
+
+    assert 'fc' not in coordinator._previous_in_range
+
