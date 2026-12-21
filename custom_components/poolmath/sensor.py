@@ -288,10 +288,15 @@ def get_device_info(
 
 
 def _measurement_datetime(timestamp: Any) -> datetime | None:
-    """Parse a measurement timestamp without assuming missing dates."""
-    if isinstance(timestamp, bool) or not isinstance(timestamp, (int, float)):
-        return None
+    """Parse epoch seconds or timezone-aware ISO 8601 timestamps."""
     try:
+        if isinstance(timestamp, str):
+            parsed = datetime.fromisoformat(timestamp)
+            if parsed.tzinfo is None or parsed.utcoffset() is None:
+                return None
+            return parsed.astimezone(UTC)
+        if isinstance(timestamp, bool) or not isinstance(timestamp, (int, float)):
+            return None
         return datetime.fromtimestamp(timestamp, tz=UTC)
     except (ValueError, OSError, TypeError, OverflowError):
         return None
@@ -375,16 +380,12 @@ class PoolMathSensor(CoordinatorEntity[PoolMathUpdateCoordinator], SensorEntity)
 
                 # add timestamp as ISO format if available
                 timestamp = overview.get(f'{sensor_key}Ts')
-                if timestamp:
+                if timestamp is not None:
                     attrs[ATTR_LAST_UPDATED] = timestamp
-                    # convert unix epoch to ISO datetime string
-                    try:
-                        dt = datetime.fromtimestamp(timestamp, tz=UTC)
-                        attrs[ATTR_LAST_LOGGED] = dt.isoformat()
-                    except (ValueError, OSError, TypeError, OverflowError):
-                        pass  # skip if timestamp is invalid
 
                 measured = _measurement_datetime(timestamp)
+                if measured is not None:
+                    attrs[ATTR_LAST_LOGGED] = measured.isoformat()
                 attrs['last_measured'] = measured.isoformat() if measured else None
 
                 # add target range attributes if available
