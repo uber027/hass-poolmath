@@ -283,6 +283,16 @@ def get_device_info(
     )
 
 
+def _measurement_datetime(timestamp: Any) -> datetime | None:
+    """Parse a measurement timestamp without assuming missing dates."""
+    if isinstance(timestamp, bool) or not isinstance(timestamp, (int, float)):
+        return None
+    try:
+        return datetime.fromtimestamp(timestamp, tz=UTC)
+    except (ValueError, OSError, TypeError, OverflowError):
+        return None
+
+
 class PoolMathSensor(CoordinatorEntity[PoolMathUpdateCoordinator], SensorEntity):
     """Individual Pool Math sensor."""
 
@@ -343,6 +353,13 @@ class PoolMathSensor(CoordinatorEntity[PoolMathUpdateCoordinator], SensorEntity)
                     'cc': cc,
                     'calculated': True,
                 }
+                fc_date = _measurement_datetime(overview.get('fcTs'))
+                cc_date = _measurement_datetime(overview.get('ccTs'))
+                self._attr_extra_state_attributes.update({
+                    'fc_last_measured': fc_date.isoformat() if fc_date else None,
+                    'cc_last_measured': cc_date.isoformat() if cc_date else None,
+                    'last_measured': min(fc_date, cc_date).isoformat() if fc_date and cc_date else None,
+                })
         else:
             # regular sensor value
             value = overview.get(sensor_key)
@@ -362,6 +379,9 @@ class PoolMathSensor(CoordinatorEntity[PoolMathUpdateCoordinator], SensorEntity)
                         attrs[ATTR_LAST_LOGGED] = dt.isoformat()
                     except (ValueError, OSError, TypeError, OverflowError):
                         pass  # skip if timestamp is invalid
+
+                measured = _measurement_datetime(timestamp)
+                attrs['last_measured'] = measured.isoformat() if measured else None
 
                 # add target range attributes if available
                 target_range = get_target_range(sensor_key, self._target_profile, pool)
