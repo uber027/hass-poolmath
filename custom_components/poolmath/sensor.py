@@ -223,6 +223,10 @@ async def async_setup_entry(
     await _migrate_entity_unique_ids(hass, config)
 
     entities: list[SensorEntity] = [PoolMathRefreshSensor(coordinator, config)]
+    entities.extend(
+        PoolMathConfigurationSensor(coordinator, config, key, name, unit)
+        for key, name, unit in CONFIGURATION_SENSORS
+    )
 
     if coordinator.data and coordinator.data.json:
         pool = parse_pool(coordinator.data.json)
@@ -443,3 +447,49 @@ class PoolMathRefreshSensor(CoordinatorEntity[PoolMathUpdateCoordinator], Sensor
     @property
     def native_value(self) -> datetime | None:
         return self.coordinator.last_successful_refresh
+
+
+# Keep undocumented unit and enum codes explicit rather than guessing labels.
+CONFIGURATION_SENSORS = (
+    ('pool_type', 'Pool type', None),
+    ('build_type_code', 'Surface type code', None),
+    ('chemistry_type_code', 'Chlorination type code', None),
+    ('volume', 'Pool volume (configured units)', None),
+    ('volume_unit_code', 'Pool volume unit code', None),
+    ('temperature_unit_code', 'Temperature unit code', None),
+    ('swg_lbs_per_day', 'SWG rated chlorine production', 'lb/d'),
+    ('fc_target_override', 'Free chlorine target override', 'ppm'),
+    ('normal_pressure', 'Normal filter pressure (configured units)', None),
+)
+
+
+class PoolMathConfigurationSensor(
+    CoordinatorEntity[PoolMathUpdateCoordinator], SensorEntity
+):
+    """Read-only diagnostic sensor for validated pool configuration."""
+
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_has_entity_name = True
+
+    def __init__(self, coordinator, config, key, name, unit):
+        super().__init__(coordinator)
+        self._key = key
+        self._attr_name = name
+        self._attr_native_unit_of_measurement = unit
+        self._attr_unique_id = (
+            f'poolmath_{config.user_id}_{config.pool_id}_configuration_{key}'
+        )
+        self._attr_device_info = get_device_info(config)
+
+    @property
+    def native_value(self) -> str | int | float | None:
+        configuration = self.coordinator.pool_configuration
+        return getattr(configuration, self._key) if configuration else None
+
+    @property
+    def available(self) -> bool:
+        return self.coordinator.pool_configuration is not None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {'api_data_stale': not self.coordinator.last_update_success}
