@@ -315,7 +315,8 @@ class PoolMathSensor(CoordinatorEntity[PoolMathUpdateCoordinator], SensorEntity)
     @callback
     def _handle_coordinator_update(self) -> None:
         """Handle updated data from the coordinator."""
-        self._update_from_coordinator()
+        if self.coordinator.last_update_success:
+            self._update_from_coordinator()
         self.async_write_ha_state()
 
     def _update_from_coordinator(self) -> None:
@@ -358,7 +359,7 @@ class PoolMathSensor(CoordinatorEntity[PoolMathUpdateCoordinator], SensorEntity)
                     try:
                         dt = datetime.fromtimestamp(timestamp, tz=UTC)
                         attrs[ATTR_LAST_LOGGED] = dt.isoformat()
-                    except (ValueError, OSError, TypeError):
+                    except (ValueError, OSError, TypeError, OverflowError):
                         pass  # skip if timestamp is invalid
 
                 # add target range attributes if available
@@ -381,10 +382,20 @@ class PoolMathSensor(CoordinatorEntity[PoolMathUpdateCoordinator], SensorEntity)
 
 
     @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Expose cached values with explicit API freshness metadata."""
+        refreshed = self.coordinator.last_successful_refresh
+        return {
+            **self._attr_extra_state_attributes,
+            'api_data_stale': not self.coordinator.last_update_success,
+            'last_successful_api_refresh': refreshed.isoformat() if refreshed else None,
+        }
+
+    @property
     def available(self) -> bool:
         """Return if sensor is available."""
         return (
-            self.coordinator.last_update_success
+            self._attr_native_value is not None
             and self.coordinator.data is not None
             and self.coordinator.data.json is not None
         )
