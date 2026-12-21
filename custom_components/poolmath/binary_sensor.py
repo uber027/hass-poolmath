@@ -13,6 +13,7 @@ from homeassistant.components.binary_sensor import (
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_NAME
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -194,6 +195,7 @@ class PoolMathProblemSensor(
     """Binary sensor indicating if a pool chemistry value is out of range."""
 
     _attr_attribution = ATTRIBUTION
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_has_entity_name = True
 
     def __init__(
@@ -289,6 +291,7 @@ class PoolMathProblemSensor(
 class PoolMathStaleSensor(CoordinatorEntity[PoolMathUpdateCoordinator], BinarySensorEntity):
     """Indicate that the most recent API refresh failed."""
 
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_has_entity_name = True
     _attr_name = 'API data stale'
     _attr_device_class = BinarySensorDeviceClass.PROBLEM
