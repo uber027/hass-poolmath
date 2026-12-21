@@ -34,8 +34,7 @@ The local suite passed with 97 tests and 7 subtests on Python 3.13 and Home Assi
 
 New entries save the share code in Home Assistant options. Existing entries can add or replace it through Configure after the integration verifies the pool identity. Entries without the code continue to work. Diagnostics redact share credentials and report exception types. The history request uses the verified share endpoint with `recentLogs=100` and validates the returned pool identity. It is currently exercised only with synthetic responses and is separate from polling.
 
-Local verification after these changes passed 104 tests and 7 subtests. Next checkpoint: confirm the response envelope and record fields with a sanitized schema sample, then implement parsing and deduplication.
-
+Local verification passed 123 tests and 7 subtests on Python 3.13 and Home Assistant 2026.2.3. This includes 19 synthetic schema inspector checks covering privacy, timestamps, nullability, record variants, nested structure, and both input modes. Ruff checks passed for the inspector and its tests. No live credentials or responses were used. The history parser still depends on confirming the live response envelope and record fields.
 
 ## Collect a history schema sample
 
@@ -45,7 +44,11 @@ Run the following from the repository in a private interactive terminal with Pyt
 python3 scripts/inspect_history_schema.py > poolmath-schema.json
 ```
 
-Enter the share code at the hidden prompt. The terminal lists candidate JSON keys, which may include private identifiers. Enter only field names that belong to the schema. Preview the generated JSON before sharing it. The report contains the approved field names, nesting, distinct array member shapes, and value types. Keep the terminal transcript and raw response private. If you already have a local response, use `--input /path/to/private-response.json` to skip the request. Record category values, pagination behavior, and edit and deletion semantics still need separate confirmation.
+Enter the share code at the hidden prompt. The report discovers structure automatically. To inspect an existing private response without a network request, add `--input /path/to/private-response.json`.
+
+The report includes JSON types, field presence counts, observed nulls, array length counts, and counts for record variants with the same field names and JSON types. It recognizes ISO dates, ISO datetimes with and without offsets, and likely Unix timestamps in seconds and milliseconds. Numeric timestamp detection uses the years 2000 through 2099 as a heuristic.
+
+Only a fixed set of public schema labels can appear verbatim. Unknown keys and any labels that match a string value or the entered share code use local aliases such as `$field_1`. Scalar values and the raw response are excluded. An aliased field's exact name and the meaning of individual record variants may still need targeted confirmation. Pagination and edit and deletion semantics remain unverified.
 
 ## Change log
 
