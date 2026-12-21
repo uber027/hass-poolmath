@@ -29,6 +29,7 @@ from homeassistant.helpers.selector import (
 from .client import PoolMathClient
 from .const import (
     CONF_POOL_ID,
+    CONF_SHARE_CODE,
     CONF_SHARE_URL,
     CONF_TARGET,
     CONF_USER_ID,
@@ -45,12 +46,19 @@ TARGET_OPTIONS = [
     {'value': 'tfp', 'label': 'Trouble Free Pools'},
 ]
 
+_OPTION_DEFAULTS = {
+    CONF_NAME: DEFAULT_NAME,
+    CONF_TARGET: DEFAULT_TARGET,
+    CONF_SCAN_INTERVAL: DEFAULT_UPDATE_INTERVAL,
+}
 
-def _build_share_url_schema() -> vol.Schema:
+
+def _build_share_url_schema(*, required: bool = True) -> vol.Schema:
     """Build the data schema for share URL configuration using Selectors."""
+    share_field = vol.Required if required else vol.Optional
     return vol.Schema(
         {
-            vol.Required(CONF_SHARE_URL): TextSelector(
+            share_field(CONF_SHARE_URL): TextSelector(
                 TextSelectorConfig(
                     type=TextSelectorType.URL,
                 )
@@ -81,14 +89,12 @@ def _build_share_url_schema() -> vol.Schema:
 
 
 def _build_suggested_values(
-    share_url: str | None = None,
     name: str | None = None,
     target: str | None = None,
     scan_interval: int | None = None,
 ) -> dict[str, Any]:
     """Build suggested values for the form."""
     return {
-        CONF_SHARE_URL: share_url or '',
         CONF_NAME: name or DEFAULT_NAME,
         CONF_TARGET: target or DEFAULT_TARGET,
         CONF_SCAN_INTERVAL: scan_interval or DEFAULT_UPDATE_INTERVAL,
@@ -98,69 +104,45 @@ def _build_suggested_values(
 async def _process_share_url(
     flow: ConfigFlow | OptionsFlow,
     step_id: str,
-    share_url: str,
+    share_url: str | None,
     user_input: dict[str, Any],
 ) -> ConfigFlowResult | dict[str, Any]:
-    """Process a share URL and extract user_id and pool_id.
-
-    Args:
-        flow: The flow instance (ConfigFlow or OptionsFlow)
-        step_id: The step ID for showing forms
-        share_url: The Pool Math share URL
-        user_input: The user input data containing form values
-
-    Returns:
-        A ConfigFlowResult with either an error form or the extracted IDs
-    """
-    default_name = DEFAULT_NAME
-
-    try:
-        user_id, pool_id = await PoolMathClient.fetch_ids_using_share_url(share_url)
-
-        if not user_id or not pool_id:
-            return flow.async_show_form(
-                step_id=step_id,
-                data_schema=flow.add_suggested_values_to_schema(
-                    _build_share_url_schema(),
-                    _build_suggested_values(
-                        share_url=share_url,
-                        name=user_input.get(CONF_NAME, default_name),
-                        target=user_input.get(CONF_TARGET, DEFAULT_TARGET),
-                        scan_interval=user_input.get(
-                            CONF_SCAN_INTERVAL, DEFAULT_UPDATE_INTERVAL
-                        ),
+    """Validate a share URL and return the discovered pool identity."""
+    share_code = PoolMathClient.share_code_from_url(share_url)
+    error = 'invalid_share_url'
+    if share_code and share_url:
+        try:
+            user_id, pool_id = await PoolMathClient.fetch_ids_using_share_url(share_url)
+        except Exception:
+            LOG.warning('Unable to process Pool Math share URL')
+            error = 'unknown_error'
+        else:
+            if user_id and pool_id:
+                return {
+                    CONF_USER_ID: user_id,
+                    CONF_POOL_ID: pool_id,
+                    CONF_SHARE_CODE: share_code,
+                    **{
+                        key: user_input.get(key, default)
+                        for key, default in _OPTION_DEFAULTS.items()
+                    },
+                    CONF_SCAN_INTERVAL: int(
+                        user_input.get(CONF_SCAN_INTERVAL, DEFAULT_UPDATE_INTERVAL)
                     ),
-                ),
-                errors={'base': 'invalid_share_url'},
-            )
+                }
 
-        return {
-            CONF_USER_ID: user_id,
-            CONF_POOL_ID: pool_id,
-            CONF_NAME: user_input.get(CONF_NAME, default_name),
-            CONF_TARGET: user_input.get(CONF_TARGET, DEFAULT_TARGET),
-            CONF_SCAN_INTERVAL: int(
-                user_input.get(CONF_SCAN_INTERVAL, DEFAULT_UPDATE_INTERVAL)
+    return flow.async_show_form(
+        step_id=step_id,
+        data_schema=flow.add_suggested_values_to_schema(
+            _build_share_url_schema(required=step_id == 'user'),
+            _build_suggested_values(
+                name=user_input.get(CONF_NAME),
+                target=user_input.get(CONF_TARGET),
+                scan_interval=user_input.get(CONF_SCAN_INTERVAL),
             ),
-        }
-
-    except Exception:
-        LOG.warning('Unable to process Pool Math share URL')
-        return flow.async_show_form(
-            step_id=step_id,
-            data_schema=flow.add_suggested_values_to_schema(
-                _build_share_url_schema(),
-                _build_suggested_values(
-                    share_url=share_url,
-                    name=user_input.get(CONF_NAME, default_name),
-                    target=user_input.get(CONF_TARGET, DEFAULT_TARGET),
-                    scan_interval=user_input.get(
-                        CONF_SCAN_INTERVAL, DEFAULT_UPDATE_INTERVAL
-                    ),
-                ),
-            ),
-            errors={'base': 'unknown_error'},
-        )
+        ),
+        errors={'base': error},
+    )
 
 
 def _initial_form(
@@ -184,7 +166,7 @@ def _configure_form(
     flow: OptionsFlow,
 ) -> ConfigFlowResult:
     """Return flow form for configure step (options flow)."""
-    options = flow.config_entry.options
+    options = {**flow.config_entry.data, **flow.config_entry.options}
     name = options.get(CONF_NAME, DEFAULT_NAME)
     target = options.get(CONF_TARGET, DEFAULT_TARGET)
     scan_interval = options.get(CONF_SCAN_INTERVAL, DEFAULT_UPDATE_INTERVAL)
@@ -192,7 +174,7 @@ def _configure_form(
     return flow.async_show_form(
         step_id='configure',
         data_schema=flow.add_suggested_values_to_schema(
-            _build_share_url_schema(),
+            _build_share_url_schema(required=False),
             _build_suggested_values(
                 name=name,
                 target=target,
@@ -219,47 +201,25 @@ class PoolMathOptionsFlow(OptionsFlow):
     ) -> ConfigFlowResult:
         """Manage Pool Math options."""
         if user_input is not None:
-            share_url = user_input.get(CONF_SHARE_URL)
+            entry = self.config_entry
+            current = {**entry.data, **entry.options}
+            settings = {**entry.options}
+            for key, default in _OPTION_DEFAULTS.items():
+                settings[key] = user_input.get(key, current.get(key, default))
+            settings[CONF_SCAN_INTERVAL] = int(settings[CONF_SCAN_INTERVAL])
 
+            share_url = (user_input.get(CONF_SHARE_URL) or '').strip()
             if share_url:
-                result = await _process_share_url(
-                    self, 'configure', share_url, user_input
-                )
+                result = await _process_share_url(self, 'configure', share_url, settings)
+                if CONF_SHARE_CODE not in result:
+                    return result
 
-                if isinstance(result, dict) and CONF_USER_ID in result and CONF_POOL_ID in result:
-                    # check if pool identity changed - block if so
-                    existing_user_id = self.config_entry.options.get(
-                        CONF_USER_ID, self.config_entry.data.get(CONF_USER_ID)
-                    )
-                    existing_pool_id = self.config_entry.options.get(
-                        CONF_POOL_ID, self.config_entry.data.get(CONF_POOL_ID)
-                    )
-                    new_user_id = result.get(CONF_USER_ID)
-                    new_pool_id = result.get(CONF_POOL_ID)
+                if any(result[key] != current.get(key) for key in (CONF_USER_ID, CONF_POOL_ID)):
+                    return self.async_abort(reason='pool_changed_delete_required')
 
-                    if (new_user_id != existing_user_id) or (
-                        new_pool_id != existing_pool_id
-                    ):
-                        return self.async_abort(reason='pool_changed_delete_required')
+                settings[CONF_SHARE_CODE] = result[CONF_SHARE_CODE]
 
-                    return self.async_create_entry(title=INTEGRATION_NAME, data=result)
-                return result
-
-            # no share URL provided, just update the other options
-            options = {
-                CONF_USER_ID: self.config_entry.options.get(
-                    CONF_USER_ID, self.config_entry.data.get(CONF_USER_ID)
-                ),
-                CONF_POOL_ID: self.config_entry.options.get(
-                    CONF_POOL_ID, self.config_entry.data.get(CONF_POOL_ID)
-                ),
-                CONF_NAME: user_input.get(CONF_NAME, DEFAULT_NAME),
-                CONF_TARGET: user_input.get(CONF_TARGET, DEFAULT_TARGET),
-                CONF_SCAN_INTERVAL: int(
-                    user_input.get(CONF_SCAN_INTERVAL, DEFAULT_UPDATE_INTERVAL)
-                ),
-            }
-            return self.async_create_entry(title=INTEGRATION_NAME, data=options)
+            return self.async_create_entry(title=INTEGRATION_NAME, data=settings)
 
         return _configure_form(self)
 
@@ -286,14 +246,19 @@ class PoolMathFlowHandler(ConfigFlow, domain=DOMAIN):
 
             result = await _process_share_url(self, 'user', share_url, user_input)
 
-            if isinstance(result, dict) and CONF_USER_ID in result and CONF_POOL_ID in result:
+            if CONF_SHARE_CODE in result:
                 user_id = result[CONF_USER_ID]
                 pool_id = result[CONF_POOL_ID]
 
                 await self.async_set_unique_id(f'{user_id}-{pool_id}')
                 self._abort_if_unique_id_configured()
 
-                return self.async_create_entry(title=INTEGRATION_NAME, data=result)
+                share_code = result.pop(CONF_SHARE_CODE)
+                return self.async_create_entry(
+                    title=INTEGRATION_NAME,
+                    data=result,
+                    options={CONF_SHARE_CODE: share_code},
+                )
 
             return result
 

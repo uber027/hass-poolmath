@@ -76,18 +76,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         return False
 
     try:
-        # update entry with proper options
-        hass.config_entries.async_update_entry(
+        options = get_config_options(
             entry,
-            options=get_config_options(
-                entry,
-                [CONF_USER_ID, CONF_POOL_ID, CONF_NAME],
-                {
-                    CONF_TIMEOUT: DEFAULT_TIMEOUT,
-                    CONF_TARGET: DEFAULT_TARGET,
-                    CONF_SCAN_INTERVAL: DEFAULT_UPDATE_INTERVAL,
-                },
-            ),
+            [CONF_USER_ID, CONF_POOL_ID, CONF_NAME],
+            {
+                CONF_TIMEOUT: DEFAULT_TIMEOUT,
+                CONF_TARGET: DEFAULT_TARGET,
+                CONF_SCAN_INTERVAL: DEFAULT_UPDATE_INTERVAL,
+            },
+        )
+        hass.config_entries.async_update_entry(
+            entry, options={**entry.options, **options}
         )
 
         # create configuration object

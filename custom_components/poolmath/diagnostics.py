@@ -8,12 +8,18 @@ from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
-from .const import CONF_POOL_ID, CONF_USER_ID, DOMAIN
+from .const import CONF_POOL_ID, CONF_SHARE_CODE, CONF_SHARE_ID, CONF_SHARE_URL, CONF_USER_ID, DOMAIN
 from .coordinator import PoolMathUpdateCoordinator
 
 TO_REDACT: Final[set[str]] = {
     CONF_USER_ID,
     CONF_POOL_ID,
+    CONF_SHARE_CODE,
+    CONF_SHARE_ID,
+    CONF_SHARE_URL,
+    'shareCode',
+    'shareId',
+    'shareUrl',
     'userId',
     'id',
     'email',
@@ -46,7 +52,7 @@ async def async_get_config_entry_diagnostics(
         'coordinator': {
             'last_update_success': coordinator.last_update_success,
             'last_exception': (
-                str(coordinator.last_exception) if coordinator.last_exception else None
+                type(coordinator.last_exception).__name__ if coordinator.last_exception else None
             ),
             'update_interval': str(coordinator.update_interval),
             'data': coordinator_data,

@@ -11,6 +11,7 @@ import pytest
 from custom_components.poolmath.client import (
     PoolMathClient,
     PoolMathConnectionError,
+    PoolMathValidationError,
     parse_pool,
 )
 
@@ -236,3 +237,33 @@ async def test_log_callback_orders_mixed_timestamps(mock_pool_data):
 
     assert await client.process_log_entry_callbacks(mock_pool_data, callback) == newest
     assert ('ph', newest) in [call.args[:2] for call in callback.await_args_list]
+
+
+async def test_recent_history_uses_share_endpoint(mock_pool_data):
+    """Request recent logs using the verified endpoint without parsing log fields."""
+    client = PoolMathClient(user_id='test-user-id', pool_id='test-pool-id', timeout=12)
+    with patch.object(client, 'async_fetch_data', return_value=mock_pool_data) as fetch:
+        assert await client.async_get_recent_history('sample-code') is mock_pool_data
+        fetch.assert_awaited_once_with(
+            'https://api.poolmathapp.com/share/sample-code.json?recentLogs=100',
+            timeout=12,
+        )
+
+
+async def test_recent_history_rejects_wrong_pool(mock_pool_data):
+    """Reject history returned for a different pool."""
+    client = PoolMathClient(user_id='test-user-id', pool_id='another-pool')
+    with (
+        patch.object(client, 'async_fetch_data', return_value=mock_pool_data),
+        pytest.raises(PoolMathValidationError, match='Unexpected pool identity'),
+    ):
+        await client.async_get_recent_history('sample-code')
+
+
+async def test_recent_history_rejects_invalid_code_without_a_request():
+    """Reject URL fragments passed as a code without exposing their contents."""
+    client = PoolMathClient(user_id='test-user-id', pool_id='test-pool-id')
+    with patch.object(client, 'async_fetch_data') as fetch:
+        with pytest.raises(PoolMathValidationError, match='^Invalid Pool Math share code$'):
+            await client.async_get_recent_history('sample-code?unexpected=value')
+        fetch.assert_not_awaited()

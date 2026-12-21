@@ -16,7 +16,7 @@ Status terms: **Implemented** means present in the branch; **Verified** means ex
 | H1 | Historical chemistry synchronization | In progress | Not run | Verified share-code endpoint `https://api.poolmathapp.com/share/{share_code}.json?recentLogs=100` returned 87 records in one authorized sample: 73 chemistry, 12 additions, 2 maintenance. Exact fields, pagination, limits, ordering, edits and deletion semantics remain unverified. Current-pool endpoint did not return equivalent history with this parameter. |
 | H2 | Chemical additions and maintenance tracking | Not started | Not run | Depends on verified history schema |
 | S1 | SWG production intelligence | Not started | Not run | Generic read-only calculations; no automatic control |
-| Q1 | Isolated automated QA, CI, HACS, Hassfest, compatibility | In progress | Local suite passed | Pytest workflow added. Hosted CI, Hassfest, HACS, and live acceptance results pending. |
+| Q1 | Isolated automated QA, CI, HACS, Hassfest, compatibility | In progress | Local suite and hosted pytest passed | Hassfest failed on 427b67b. GitHub returned HTTP 403 for the workflow log. HACS and live acceptance remain pending. |
 | D1 | User/developer docs and changelog | In progress | Not applicable | Document only behavior confirmed in code |
 | U1 | Focused upstream contribution preparation | Not started | Not applicable | No upstream PRs without Jason's approval |
 | L1 | Versioned HACS release preparation | Not started | Not applicable | No release publication without Jason's approval |
@@ -32,7 +32,9 @@ Status terms: **Implemented** means present in the branch; **Verified** means ex
 
 The local suite passed with 97 tests and 7 subtests on Python 3.13 and Home Assistant 2026.2.3. Install the same test toolchain in an isolated environment with `python -m pip install -r requirements-test.txt` and run `python -m pytest -q`. Config flow tests cover duplicate entry rejection through Home Assistant. The timestamp regression covers mixed epochs, ISO offsets, and timezone-naive values.
 
-Next checkpoint: preserve the validated share code for new and existing config entries without changing pool identity, test redaction and upgrades, and add the history request. Verify payload structure before parsing or persisting history records.
+New entries save the share code in Home Assistant options. Existing entries can add or replace it through Configure after the integration verifies the pool identity. Entries without the code continue to work. Diagnostics redact share credentials and report exception types. The history request uses the verified share endpoint with `recentLogs=100` and validates the returned pool identity. It is currently exercised only with synthetic responses and is separate from polling.
+
+Local verification after these changes passed 104 tests and 7 subtests. Next checkpoint: confirm the response envelope and record fields with a sanitized schema sample, then implement parsing and deduplication. Also investigate the Hassfest failure once its logs are available.
 
 ## Change log
 

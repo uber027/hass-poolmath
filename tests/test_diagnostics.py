@@ -25,11 +25,13 @@ def mock_entry() -> MagicMock:
         'user_id': 'sensitive-user-id',
         'pool_id': 'sensitive-pool-id',
         'name': 'My Pool',
+        'share_id': 'synthetic-legacy-code',
     }
     entry.options = {
         'user_id': 'sensitive-user-id',
         'pool_id': 'sensitive-pool-id',
         'scan_interval': 8,
+        'share_code': 'synthetic-current-code',
     }
     return entry
 
@@ -62,6 +64,8 @@ async def test_diagnostics_redacts_sensitive_data(
     # check that sensitive data is redacted
     assert diagnostics['entry']['data']['user_id'] == '**REDACTED**'
     assert diagnostics['entry']['data']['pool_id'] == '**REDACTED**'
+    assert diagnostics['entry']['data']['share_id'] == '**REDACTED**'
+    assert diagnostics['entry']['options']['share_code'] == '**REDACTED**'
     assert diagnostics['entry']['options']['user_id'] == '**REDACTED**'
     assert diagnostics['entry']['options']['pool_id'] == '**REDACTED**'
 
@@ -92,7 +96,7 @@ async def test_diagnostics_handles_no_coordinator_data(
     """Test diagnostics when coordinator has no data."""
     coordinator = MagicMock()
     coordinator.last_update_success = False
-    coordinator.last_exception = Exception('Connection failed')
+    coordinator.last_exception = Exception('synthetic-sensitive-url')
     coordinator.update_interval = '0:08:00'
     coordinator.data = None
 
@@ -105,7 +109,8 @@ async def test_diagnostics_handles_no_coordinator_data(
     diagnostics = await async_get_config_entry_diagnostics(hass, mock_entry)
 
     assert diagnostics['coordinator']['data'] is None
-    assert 'Connection failed' in diagnostics['coordinator']['last_exception']
+    assert diagnostics['coordinator']['last_exception'] == 'Exception'
+    assert 'synthetic-sensitive-url' not in str(diagnostics)
 
 
 async def test_diagnostics_redacts_pool_data(

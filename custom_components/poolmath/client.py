@@ -288,6 +288,20 @@ class PoolMathClient:
         self._retry_at = 0.0
         return data
 
+    async def async_get_recent_history(self, share_code: str) -> dict[str, Any]:
+        """Request the share document with its recent logs."""
+        if not re.fullmatch(r'[a-zA-Z0-9-]+', share_code):
+            raise PoolMathValidationError('Invalid Pool Math share code')
+
+        url = f'https://api.poolmathapp.com/share/{share_code}.json?recentLogs=100'
+        data = await self.async_fetch_data(url, timeout=self._timeout)
+        pool = parse_pool(data)
+        if pool is None or (
+            pool.get('userId') != self._user_id or pool.get('id') != self._pool_id
+        ):
+            raise PoolMathValidationError('Unexpected pool identity')
+        return data
+
     @staticmethod
     async def async_fetch_data(
         url: str, timeout: float = DEFAULT_TIMEOUT
@@ -295,6 +309,12 @@ class PoolMathClient:
         """Fetch discovery data with a temporary session."""
         async with aiohttp.ClientSession() as session:
             return await PoolMathClient._request_json(session, url, timeout)
+
+    @staticmethod
+    def share_code_from_url(share_url: str | None) -> str | None:
+        """Extract the share code from a supported URL."""
+        match = re.match(SHARE_URL_PATTERN, share_url.strip()) if share_url else None
+        return match.group(1) if match else None
 
     @staticmethod
     async def fetch_ids_using_share_url(
@@ -309,14 +329,13 @@ class PoolMathClient:
         Returns:
             Tuple of (user_id, pool_id) or (None, None) if extraction fails
         """
-        match = re.search(SHARE_URL_PATTERN, share_url)
-        if not match:
+        share_code = PoolMathClient.share_code_from_url(share_url)
+        if not share_code:
             LOG.debug('Invalid Pool Math share URL')
             return None, None
-        share_id = match.group(1)
 
         # call JSON service to discover the user_id and pool_id
-        url = f'https://api.poolmathapp.com/share/{share_id}.json'
+        url = f'https://api.poolmathapp.com/share/{share_code}.json'
         try:
             data = await PoolMathClient.async_fetch_data(url, timeout=timeout)
 

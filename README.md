@@ -58,7 +58,11 @@ Make sure [Home Assistant Community Store (HACS)](https://github.com/custom-comp
 
 3. Enter your pool's share URL when asked during the configuration of the Pool Math integration. Multiple pools and hot tubs can be configured by adding additional integrations.
 
-NOTE: To protect the PoolMath service this integration only updates values **every 8 minutes** since PoolMath's cloud service caches data for 10 minutes AND rate limits to no more than once per minute.
+Pool Math refreshes every **15 minutes** by default. You can adjust the interval in the integration options.
+
+#### Update your share URL
+
+Open **Settings → Devices & services → Pool Math → Configure**, then choose **Configure** in the integration menu. Paste a share URL for your current pool to save or replace its share code. You can leave the field blank when changing other settings. Home Assistant stores the code in the integration's options and redacts it from integration diagnostics. Keep the link and your Home Assistant backups private.
 
 ### Example Lovelace UI
 

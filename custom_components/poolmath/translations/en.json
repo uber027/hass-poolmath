@@ -38,7 +38,7 @@
           "scan_interval": "Update frequency"
         },
         "data_description": {
-          "share_url": "Only enter a URL if switching to a different pool",
+          "share_url": "Enter a share URL for this same pool to save or replace the share code. Leave blank to keep the current code.",
           "name": "A friendly name for this pool in Home Assistant",
           "target": "Standards used to determine ideal chemistry ranges",
           "scan_interval": "How often to check for new readings (minimum 5 minutes)"

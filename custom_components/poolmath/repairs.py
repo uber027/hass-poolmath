@@ -16,7 +16,7 @@ from homeassistant.helpers.selector import (
 )
 
 from .client import PoolMathClient
-from .const import CONF_POOL_ID, CONF_SHARE_URL, CONF_USER_ID
+from .const import CONF_POOL_ID, CONF_SHARE_CODE, CONF_SHARE_URL, CONF_USER_ID
 
 LOG = logging.getLogger(__name__)
 
@@ -55,7 +55,8 @@ class PoolMathRepairFlow(RepairsFlow):
                     share_url
                 )
 
-                if not user_id or not pool_id:
+                share_code = PoolMathClient.share_code_from_url(share_url)
+                if not user_id or not pool_id or not share_code:
                     return self.async_show_form(
                         step_id='share_url',
                         data_schema=data_schema,
@@ -68,12 +69,14 @@ class PoolMathRepairFlow(RepairsFlow):
                 new_data[CONF_POOL_ID] = pool_id
 
                 self.hass.config_entries.async_update_entry(
-                    self.config_entry, data=new_data
+                    self.config_entry,
+                    data=new_data,
+                    options={**self.config_entry.options, CONF_SHARE_CODE: share_code},
                 )
                 return self.async_create_entry(title='', data={})
 
             except Exception:
-                LOG.exception('Error fetching data from Pool Math API')
+                LOG.warning('Unable to validate Pool Math share URL during repair')
                 return self.async_show_form(
                     step_id='share_url',
                     data_schema=data_schema,

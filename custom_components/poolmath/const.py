@@ -8,8 +8,8 @@ DOMAIN: Final = 'poolmath'
 ATTRIBUTION: Final = 'Data from Pool Math (Trouble Free Pool)'
 
 SHARE_URL_PATTERN: Final = (
-    r'https://(?:api\.poolmathapp\.com|(?:www\.)?troublefreepool\.com)/'
-    r'(?:share/|mypool/)([a-zA-Z0-9-]+)'
+    r'^https://(?:api\.poolmathapp\.com|(?:www\.)?troublefreepool\.com)/'
+    r'(?:share/|mypool/)([a-zA-Z0-9-]+)(?=\.json(?:[?#]|$)|[/\?#]|$)'
 )
 
 ATTR_DESCRIPTION: Final = 'description'
@@ -29,6 +29,7 @@ EVENT_CHEMISTRY_IN_RANGE: Final = 'poolmath_chemistry_in_range'
 CONF_USER_ID: Final = 'user_id'
 CONF_POOL_ID: Final = 'pool_id'
 CONF_SHARE_ID: Final = 'share_id'  # deprecated configuration key
+CONF_SHARE_CODE: Final = 'share_code'
 CONF_SHARE_URL: Final = 'share_url'
 CONF_TARGET: Final = 'target'
 CONF_TIMEOUT: Final = 'timeout'
