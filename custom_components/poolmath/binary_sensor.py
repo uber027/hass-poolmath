@@ -143,7 +143,7 @@ async def async_setup_entry(
     # migrate old unique IDs for backwards compatibility
     await _migrate_entity_unique_ids(hass, config)
 
-    entities: list[PoolMathProblemSensor] = []
+    entities: list[BinarySensorEntity] = [PoolMathStaleSensor(coordinator, config)]
 
     if coordinator.data and coordinator.data.json:
         pool = parse_pool(coordinator.data.json)
@@ -284,3 +284,24 @@ class PoolMathProblemSensor(
             and self.coordinator.data is not None
             and self.coordinator.data.json is not None
         )
+
+
+class PoolMathStaleSensor(CoordinatorEntity[PoolMathUpdateCoordinator], BinarySensorEntity):
+    """Indicate that the most recent API refresh failed."""
+
+    _attr_has_entity_name = True
+    _attr_name = 'API data stale'
+    _attr_device_class = BinarySensorDeviceClass.PROBLEM
+
+    def __init__(self, coordinator, config):
+        super().__init__(coordinator)
+        self._attr_unique_id = f'poolmath_{config.user_id}_{config.pool_id}_api_data_stale'
+        self._attr_device_info = get_device_info(config)
+
+    @property
+    def available(self) -> bool:
+        return True
+
+    @property
+    def is_on(self) -> bool:
+        return not self.coordinator.last_update_success
