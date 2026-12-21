@@ -36,6 +36,6 @@ CONF_TIMEOUT: Final = 'timeout'
 DEFAULT_NAME: Final = 'Pool'
 DEFAULT_TIMEOUT: Final = 15.0
 DEFAULT_TARGET: Final = 'tfp'
-DEFAULT_UPDATE_INTERVAL: Final = 8
+DEFAULT_UPDATE_INTERVAL: Final = 15
 ICON_GAUGE: Final = 'mdi:gauge'
 ICON_POOL: Final = 'mdi:pool'
