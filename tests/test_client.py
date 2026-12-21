@@ -201,3 +201,25 @@ class TestParseAttributes:
         }
         attrs = PoolMathClient.parse_attributes(data, 'fc')
         assert 'last_updated' not in attrs
+
+
+    def test_parse_attributes_preserves_zero_values(self) -> None:
+        """Zero is valid for timestamps and some target values."""
+        data = {
+            'pools': [{'pool': {
+                'overview': {'fcTs': 0},
+                'fcTarget': 0,
+                'fcMin': 0,
+                'fcMax': 0,
+            }}]
+        }
+
+        attrs = PoolMathClient.parse_attributes(data, 'fc')
+
+        assert attrs == {
+            'last_updated': 0,
+            'target': 0,
+            'target_min': 0,
+            'target_max': 0,
+            'target_source': 'tfp',
+        }
