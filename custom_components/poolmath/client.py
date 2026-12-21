@@ -5,6 +5,10 @@ from __future__ import annotations
 import logging
 import math
 import re
+import random
+import time
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
 from collections.abc import Awaitable, Callable
 from types import TracebackType
 from typing import Any, Self
@@ -42,6 +46,30 @@ class PoolMathHTTPError(PoolMathConnectionError):
 
 class PoolMathRateLimitError(PoolMathHTTPError):
     """API rate limit exceeded."""
+
+    def __init__(self, status: int, retry_after: float | None = None) -> None:
+        super().__init__(status)
+        self.retry_after = retry_after
+
+
+class PoolMathBackoffError(PoolMathConnectionError):
+    """Request deferred during a transient failure cooldown."""
+
+
+def _retry_after_seconds(value: str | None) -> float | None:
+    """Parse Retry-After seconds or HTTP date."""
+    if not value:
+        return None
+    try:
+        if value.isascii() and value.isdecimal():
+            seconds = float(value)
+            return seconds if math.isfinite(seconds) else None
+        date = parsedate_to_datetime(value)
+        if date.tzinfo is None:
+            date = date.replace(tzinfo=UTC)
+        return max(0.0, (date - datetime.now(UTC)).total_seconds())
+    except (ValueError, TypeError, OverflowError):
+        return None
 
 
 class PoolMathAccessError(PoolMathHTTPError):
@@ -139,6 +167,8 @@ class PoolMathClient:
             f'https://api.poolmathapp.com/share/pool?userId={user_id}&poolId={pool_id}'
         )
         self._session: aiohttp.ClientSession | None = None
+        self._failure_count = 0
+        self._retry_at = 0.0
         LOG.debug('PoolMathClient initialized')
 
     async def _get_session(self) -> aiohttp.ClientSession:
@@ -178,7 +208,9 @@ class PoolMathClient:
                 allow_redirects=False,
             ) as response:
                 if response.status == 429:
-                    raise PoolMathRateLimitError(response.status)
+                    raise PoolMathRateLimitError(
+                        response.status, _retry_after_seconds(response.headers.get('Retry-After'))
+                    )
                 if response.status in (401, 403):
                     raise PoolMathAccessError(response.status)
                 if response.status == 404:
@@ -212,15 +244,33 @@ class PoolMathClient:
 
     async def async_get_json(self, timeout: float | None = None) -> dict[str, Any]:
         """Fetch current pool data and verify its identity."""
+        if time.monotonic() < self._retry_at:
+            raise PoolMathBackoffError('Pool Math request deferred during cooldown')
         session = await self._get_session()
-        data = await self._request_json(
-            session, self._url, self._timeout if timeout is None else timeout
-        )
+        try:
+            data = await self._request_json(
+                session, self._url, self._timeout if timeout is None else timeout
+            )
+        except (PoolMathConnectionError, PoolMathTimeoutError) as exc:
+            if isinstance(exc, PoolMathHTTPError) and not isinstance(
+                exc, (PoolMathRateLimitError, PoolMathServerError)
+            ):
+                raise
+            self._failure_count = min(self._failure_count + 1, 7)
+            base = min(3600.0, 60.0 * 2 ** (self._failure_count - 1))
+            delay = min(3600.0, base * random.uniform(1.0, 1.2))
+            if isinstance(exc, PoolMathRateLimitError) and exc.retry_after is not None:
+                delay = max(delay, exc.retry_after)
+            self._retry_at = time.monotonic() + delay
+            raise
+
         pool = parse_pool(data)
         if pool is None or (
             pool.get('userId') != self._user_id or pool.get('id') != self._pool_id
         ):
             raise PoolMathValidationError('Unexpected pool identity')
+        self._failure_count = 0
+        self._retry_at = 0.0
         return data
 
     @staticmethod
