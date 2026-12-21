@@ -216,9 +216,16 @@ class PoolMathProblemSensor(
         self._attr_is_on: bool | None = None
         self._attr_extra_state_attributes: dict[str, Any] = {}
 
+        self._update_from_coordinator()
+
     @callback
     def _handle_coordinator_update(self) -> None:
         """Handle updated data from the coordinator."""
+        self._update_from_coordinator()
+        self.async_write_ha_state()
+
+    def _update_from_coordinator(self) -> None:
+        """Populate state from cached coordinator data without writing state."""
         if not self.coordinator.data or not self.coordinator.data.json:
             return
 
@@ -233,7 +240,6 @@ class PoolMathProblemSensor(
         if value is None:
             self._attr_is_on = None
             self._attr_extra_state_attributes = {}
-            self.async_write_ha_state()
             return
 
         # get target range
@@ -241,7 +247,6 @@ class PoolMathProblemSensor(
         if not target_range:
             self._attr_is_on = None
             self._attr_extra_state_attributes = {'current_value': value}
-            self.async_write_ha_state()
             return
 
         target_min = target_range.get(ATTR_TARGET_MIN)
@@ -250,7 +255,6 @@ class PoolMathProblemSensor(
         if target_min is None or target_max is None:
             self._attr_is_on = None
             self._attr_extra_state_attributes = {'current_value': value}
-            self.async_write_ha_state()
             return
 
         # is_on = True means there's a problem (out of range)
@@ -271,7 +275,6 @@ class PoolMathProblemSensor(
             'deviation': round(deviation, 2),
         }
 
-        self.async_write_ha_state()
 
     @property
     def available(self) -> bool:
