@@ -166,7 +166,7 @@ class PoolMathClient:
                         f'Failed with status {response.status} from {self._url}'
                     )
                 return await response.json()
-        except aiohttp.ClientTimeout as exc:
+        except TimeoutError as exc:
             LOG.error('Timeout fetching data from %s', self._url)
             raise PoolMathTimeoutError(f'Timeout accessing {self._url}') from exc
         except aiohttp.ClientError as exc:
@@ -204,7 +204,7 @@ class PoolMathClient:
                             f'Failed with status {response.status} from {url}'
                         )
                     return await response.json()
-        except aiohttp.ClientTimeout as exc:
+        except TimeoutError as exc:
             LOG.error('Timeout fetching data from %s', url)
             raise PoolMathTimeoutError(f'Timeout accessing {url}') from exc
         except aiohttp.ClientError as exc:
