@@ -310,9 +310,16 @@ class PoolMathSensor(CoordinatorEntity[PoolMathUpdateCoordinator], SensorEntity)
         self._attr_native_value: float | None = None
         self._attr_extra_state_attributes: dict[str, Any] = {}
 
+        self._update_from_coordinator()
+
     @callback
     def _handle_coordinator_update(self) -> None:
         """Handle updated data from the coordinator."""
+        self._update_from_coordinator()
+        self.async_write_ha_state()
+
+    def _update_from_coordinator(self) -> None:
+        """Populate state from cached coordinator data without writing state."""
         if not self.coordinator.data or not self.coordinator.data.json:
             return
 
@@ -372,7 +379,6 @@ class PoolMathSensor(CoordinatorEntity[PoolMathUpdateCoordinator], SensorEntity)
 
                 self._attr_extra_state_attributes = attrs
 
-        self.async_write_ha_state()
 
     @property
     def available(self) -> bool:
