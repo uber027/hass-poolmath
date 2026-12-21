@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import logging
+import math
 import re
 from collections.abc import Awaitable, Callable
 from types import TracebackType
 from typing import Any, Self
 
 import aiohttp
-from homeassistant.helpers.update_coordinator import UpdateFailed
 
 from .const import (
     ATTR_LAST_UPDATED,
@@ -74,7 +74,7 @@ def parse_pool(json_data: dict[str, Any]) -> dict[str, Any] | None:
     Returns:
         Pool data dictionary or None if not found
     """
-    if not json_data:
+    if not isinstance(json_data, dict):
         return None
 
     pools = json_data.get('pools')
@@ -85,7 +85,8 @@ def parse_pool(json_data: dict[str, Any]) -> dict[str, Any] | None:
     if not isinstance(first_pool, dict):
         return None
 
-    return first_pool.get('pool')
+    pool = first_pool.get('pool')
+    return pool if isinstance(pool, dict) else None
 
 
 class PoolMathClient:
@@ -114,7 +115,7 @@ class PoolMathClient:
             f'https://api.poolmathapp.com/share/pool?userId={user_id}&poolId={pool_id}'
         )
         self._session: aiohttp.ClientSession | None = None
-        LOG.debug('PoolMathClient initialized: name=%s, url=%s', name, self._url)
+        LOG.debug('PoolMathClient initialized')
 
     async def _get_session(self) -> aiohttp.ClientSession:
         """Get or create aiohttp session."""
@@ -142,74 +143,63 @@ class PoolMathClient:
         """Async context manager exit."""
         await self.close()
 
-    async def async_get_json(self, timeout: float = DEFAULT_TIMEOUT) -> dict[str, Any]:
-        """Fetch JSON data from the Pool Math service.
-
-        Args:
-            timeout: Request timeout in seconds
-
-        Returns:
-            Pool Math API response data
-
-        Raises:
-            PoolMathTimeoutError: If request times out
-            PoolMathConnectionError: If connection fails
-            UpdateFailed: If response status is not 200
-        """
-        session = await self._get_session()
+    @staticmethod
+    async def _request_json(
+        session: aiohttp.ClientSession, url: str, timeout: float
+    ) -> dict[str, Any]:
+        """Retrieve and validate a response without exposing private URLs."""
         try:
-            LOG.debug('GET %s', self._url)
-            async with session.get(self._url) as response:
-                LOG.debug('GET %s status=%s', self._url, response.status)
+            async with session.get(
+                url, timeout=aiohttp.ClientTimeout(total=timeout),
+                allow_redirects=False,
+            ) as response:
                 if response.status != 200:
-                    raise UpdateFailed(
-                        f'Failed with status {response.status} from {self._url}'
+                    raise PoolMathConnectionError(
+                        f'Pool Math HTTP status {response.status}'
                     )
-                return await response.json()
-        except TimeoutError as exc:
-            LOG.error('Timeout fetching data from %s', self._url)
-            raise PoolMathTimeoutError(f'Timeout accessing {self._url}') from exc
-        except aiohttp.ClientError as exc:
-            LOG.exception('Failed fetching data from Pool Math API')
-            raise PoolMathConnectionError(
-                f'Network error accessing {self._url}'
-            ) from exc
+                data = await response.json()
+        except TimeoutError:
+            raise PoolMathTimeoutError('Pool Math request timed out') from None
+        except (aiohttp.ContentTypeError, ValueError):
+            raise PoolMathValidationError('Invalid Pool Math JSON response') from None
+        except aiohttp.ClientError:
+            raise PoolMathConnectionError('Pool Math network error') from None
+        pool = parse_pool(data)
+        if pool is None:
+            raise PoolMathValidationError('Missing pool object')
+        overview = pool.get('overview')
+        if not isinstance(overview, dict):
+            raise PoolMathValidationError('Missing pool overview')
+        for key in set(KNOWN_SENSOR_KEYS) | {'temp', 'borate', 'tc'}:
+            value = overview.get(key)
+            if value is not None and (
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not math.isfinite(value)
+            ):
+                raise PoolMathValidationError('Invalid pool measurement')
+        return data
+
+    async def async_get_json(self, timeout: float | None = None) -> dict[str, Any]:
+        """Fetch current pool data and verify its identity."""
+        session = await self._get_session()
+        data = await self._request_json(
+            session, self._url, self._timeout if timeout is None else timeout
+        )
+        pool = parse_pool(data)
+        if pool is None or (
+            pool.get('userId') != self._user_id or pool.get('id') != self._pool_id
+        ):
+            raise PoolMathValidationError('Unexpected pool identity')
+        return data
 
     @staticmethod
     async def async_fetch_data(
         url: str, timeout: float = DEFAULT_TIMEOUT
     ) -> dict[str, Any]:
-        """Fetch JSON data from a Pool Math URL.
-
-        Args:
-            url: API endpoint URL
-            timeout: Request timeout in seconds
-
-        Returns:
-            API response data
-
-        Raises:
-            PoolMathTimeoutError: If request times out
-            PoolMathConnectionError: If connection fails
-            UpdateFailed: If response status is not 200
-        """
-        try:
-            timeout_obj = aiohttp.ClientTimeout(total=timeout)
-            async with aiohttp.ClientSession(timeout=timeout_obj) as session:
-                LOG.debug('GET %s', url)
-                async with session.get(url) as response:
-                    LOG.debug('GET %s status=%s', url, response.status)
-                    if response.status != 200:
-                        raise UpdateFailed(
-                            f'Failed with status {response.status} from {url}'
-                        )
-                    return await response.json()
-        except TimeoutError as exc:
-            LOG.error('Timeout fetching data from %s', url)
-            raise PoolMathTimeoutError(f'Timeout accessing {url}') from exc
-        except aiohttp.ClientError as exc:
-            LOG.exception('Failed fetching data from Pool Math API')
-            raise PoolMathConnectionError(f'Network error accessing {url}') from exc
+        """Fetch discovery data with a temporary session."""
+        async with aiohttp.ClientSession() as session:
+            return await PoolMathClient._request_json(session, url, timeout)
 
     @staticmethod
     async def fetch_ids_using_share_url(
@@ -226,7 +216,7 @@ class PoolMathClient:
         """
         match = re.search(SHARE_URL_PATTERN, share_url)
         if not match:
-            LOG.error('Invalid Pool Math share URL: %s', share_url)
+            LOG.debug('Invalid Pool Math share URL')
             return None, None
         share_id = match.group(1)
 
@@ -241,9 +231,9 @@ class PoolMathClient:
                 if user_id and pool_id:
                     return user_id, pool_id
 
-            LOG.error("Couldn't parse user/pool id from %s", url)
-        except Exception:
-            LOG.exception('Failed to fetch data from Pool Math API')
+            LOG.debug("Pool Math response did not contain pool identity")
+        except PoolMathError:
+            raise
         return None, None
 
     @staticmethod
