@@ -66,15 +66,18 @@ class PoolMathUpdateCoordinator(DataUpdateCoordinator[PoolMathState]):
         for sensor_key in CHEMISTRY_SENSORS_WITH_TARGETS:
             value = overview.get(sensor_key)
             if value is None:
+                self._previous_in_range.pop(sensor_key, None)
                 continue
 
             target_range = get_target_range(sensor_key, self._config.target, pool)
             if not target_range:
+                self._previous_in_range.pop(sensor_key, None)
                 continue
 
             target_min = target_range.get(ATTR_TARGET_MIN)
             target_max = target_range.get(ATTR_TARGET_MAX)
             if target_min is None or target_max is None:
+                self._previous_in_range.pop(sensor_key, None)
                 continue
 
             # determine current in_range status
@@ -136,11 +139,14 @@ class PoolMathUpdateCoordinator(DataUpdateCoordinator[PoolMathState]):
             self.last_successful_refresh = datetime.now(UTC)
             return state
         except PoolMathTimeoutError as exc:
-            LOG.warning('Timeout updating Pool Math data: %s', exc)
-            raise UpdateFailed(f'Timeout error: {exc}') from exc
+            LOG.warning('Timeout updating Pool Math data')
+            raise UpdateFailed('Timeout updating Pool Math data') from exc
         except PoolMathConnectionError as exc:
-            LOG.warning('Connection error updating Pool Math data: %s', exc)
-            raise UpdateFailed(f'Connection error: {exc}') from exc
+            LOG.warning('Connection error updating Pool Math data')
+            raise UpdateFailed('Connection error updating Pool Math data') from exc
         except Exception as exc:
-            LOG.exception('Unexpected error updating Pool Math data')
-            raise UpdateFailed(f'Unexpected error: {exc}') from exc
+            # Exception messages and tracebacks may contain private request URLs or data.
+            LOG.error(
+                'Unexpected error updating Pool Math data (%s)', type(exc).__name__
+            )
+            raise UpdateFailed('Unexpected error updating Pool Math data') from exc
