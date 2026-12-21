@@ -221,7 +221,7 @@ async def async_setup_entry(
     # migrate old unique IDs to new format for backwards compatibility
     await _migrate_entity_unique_ids(hass, config)
 
-    entities: list[PoolMathSensor] = []
+    entities: list[SensorEntity] = [PoolMathRefreshSensor(coordinator, config)]
 
     if coordinator.data and coordinator.data.json:
         pool = parse_pool(coordinator.data.json)
@@ -399,3 +399,25 @@ class PoolMathSensor(CoordinatorEntity[PoolMathUpdateCoordinator], SensorEntity)
             and self.coordinator.data is not None
             and self.coordinator.data.json is not None
         )
+
+
+class PoolMathRefreshSensor(CoordinatorEntity[PoolMathUpdateCoordinator], SensorEntity):
+    """Timestamp of the last successful API refresh."""
+
+    _attr_has_entity_name = True
+    _attr_name = 'Last successful API refresh'
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+    _attr_entity_registry_enabled_default = True
+
+    def __init__(self, coordinator, config):
+        super().__init__(coordinator)
+        self._attr_unique_id = f'poolmath_{config.user_id}_{config.pool_id}_api_refresh'
+        self._attr_device_info = get_device_info(config)
+
+    @property
+    def available(self) -> bool:
+        return self.coordinator.last_successful_refresh is not None
+
+    @property
+    def native_value(self) -> datetime | None:
+        return self.coordinator.last_successful_refresh
