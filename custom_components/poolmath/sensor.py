@@ -221,9 +221,6 @@ async def async_setup_entry(
     # migrate old unique IDs to new format for backwards compatibility
     await _migrate_entity_unique_ids(hass, config)
 
-    # fetch initial data to determine which sensors to create
-    await coordinator.async_config_entry_first_refresh()
-
     entities: list[PoolMathSensor] = []
 
     if coordinator.data and coordinator.data.json:
