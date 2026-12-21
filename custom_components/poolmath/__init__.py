@@ -21,6 +21,7 @@ from .const import (
     CONF_USER_ID,
     DEFAULT_TARGET,
     DEFAULT_TIMEOUT,
+    DEFAULT_UPDATE_INTERVAL,
     DOMAIN,
 )
 from .coordinator import PoolMathUpdateCoordinator
@@ -84,7 +85,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 {
                     CONF_TIMEOUT: DEFAULT_TIMEOUT,
                     CONF_TARGET: DEFAULT_TARGET,
-                    CONF_SCAN_INTERVAL: 8,
+                    CONF_SCAN_INTERVAL: DEFAULT_UPDATE_INTERVAL,
                 },
             ),
         )
@@ -96,7 +97,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             name=entry.options[CONF_NAME],
             timeout=entry.options.get(CONF_TIMEOUT, DEFAULT_TIMEOUT),
             target=entry.options[CONF_TARGET],
-            update_interval=timedelta(minutes=entry.options.get(CONF_SCAN_INTERVAL, 8)),
+            update_interval=timedelta(minutes=entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_UPDATE_INTERVAL)),
         )
 
         # create client and coordinator
@@ -107,6 +108,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             timeout=config.timeout,
         )
         coordinator = PoolMathUpdateCoordinator(hass, client, config)
+
+        try:
+            await coordinator.async_config_entry_first_refresh()
+        except BaseException:
+            await client.close()
+            raise
 
         # store coordinator for platform setup
         hass.data.setdefault(DOMAIN, {})[entry.entry_id] = {
@@ -121,7 +128,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
         LOG.info(
-            f'Pool Math integration setup completed: name={config.name}, pool_id={config.pool_id}'
+            'Pool Math integration setup completed'
         )
         return True
 
