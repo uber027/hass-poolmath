@@ -32,6 +32,30 @@ class PoolMathConnectionError(PoolMathError):
     """Connection-related errors."""
 
 
+class PoolMathHTTPError(PoolMathConnectionError):
+    """HTTP failure with a safe status code."""
+
+    def __init__(self, status: int) -> None:
+        self.status = status
+        super().__init__(f'Pool Math HTTP status {status}')
+
+
+class PoolMathRateLimitError(PoolMathHTTPError):
+    """API rate limit exceeded."""
+
+
+class PoolMathAccessError(PoolMathHTTPError):
+    """API access denied."""
+
+
+class PoolMathNotFoundError(PoolMathHTTPError):
+    """Requested resource not found."""
+
+
+class PoolMathServerError(PoolMathHTTPError):
+    """API server failure."""
+
+
 class PoolMathTimeoutError(PoolMathError):
     """Timeout errors."""
 
@@ -153,10 +177,16 @@ class PoolMathClient:
                 url, timeout=aiohttp.ClientTimeout(total=timeout),
                 allow_redirects=False,
             ) as response:
+                if response.status == 429:
+                    raise PoolMathRateLimitError(response.status)
+                if response.status in (401, 403):
+                    raise PoolMathAccessError(response.status)
+                if response.status == 404:
+                    raise PoolMathNotFoundError(response.status)
+                if 500 <= response.status < 600:
+                    raise PoolMathServerError(response.status)
                 if response.status != 200:
-                    raise PoolMathConnectionError(
-                        f'Pool Math HTTP status {response.status}'
-                    )
+                    raise PoolMathHTTPError(response.status)
                 data = await response.json()
         except TimeoutError:
             raise PoolMathTimeoutError('Pool Math request timed out') from None
