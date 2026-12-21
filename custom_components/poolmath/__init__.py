@@ -15,6 +15,7 @@ from homeassistant.helpers import issue_registry as ir
 from .client import PoolMathClient
 from .const import (
     CONF_POOL_ID,
+    CONF_SHARE_CODE,
     CONF_SHARE_ID,
     CONF_TARGET,
     CONF_TIMEOUT,
@@ -25,6 +26,7 @@ from .const import (
     DOMAIN,
 )
 from .coordinator import PoolMathUpdateCoordinator
+from .history import PoolMathHistorySync, history_store
 from .models import PoolMathConfig
 
 LOG = logging.getLogger(__name__)
@@ -126,6 +128,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         # initialize the platforms for this integration
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
+        if share_code := entry.options.get(CONF_SHARE_CODE):
+            history = PoolMathHistorySync(
+                client, share_code, history_store(hass, entry.entry_id)
+            )
+            history.async_schedule(hass, entry)
+
         LOG.info(
             'Pool Math integration setup completed'
         )
@@ -151,3 +159,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             await coordinator._client.close()
         hass.data[DOMAIN].pop(entry.entry_id)
     return unload_ok
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Remove the entry's private history archive."""
+    await history_store(hass, entry.entry_id).async_remove()

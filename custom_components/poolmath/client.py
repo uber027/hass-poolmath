@@ -156,6 +156,24 @@ def parse_pool(json_data: dict[str, Any]) -> dict[str, Any] | None:
     return pool if isinstance(pool, dict) else None
 
 
+def select_history_pool(
+    data: dict[str, Any], user_id: str, pool_id: str
+) -> dict[str, Any]:
+    """Select the wrapper for one exact account and pool."""
+    pools = data.get('pools') if isinstance(data, dict) else None
+    matches = []
+    if isinstance(pools, list):
+        for wrapper in pools:
+            pool = wrapper.get('pool') if isinstance(wrapper, dict) else None
+            if isinstance(pool, dict) and (
+                pool.get('userId'), pool.get('id')
+            ) == (user_id, pool_id):
+                matches.append(wrapper)
+    if len(matches) != 1:
+        raise PoolMathValidationError('Unexpected pool identity in Pool Math history')
+    return matches[0]
+
+
 class PoolMathClient:
     """Client for interacting with the Pool Math API."""
 
@@ -295,11 +313,7 @@ class PoolMathClient:
 
         url = f'https://api.poolmathapp.com/share/{share_code}.json?recentLogs=100'
         data = await self.async_fetch_data(url, timeout=self._timeout)
-        pool = parse_pool(data)
-        if pool is None or (
-            pool.get('userId') != self._user_id or pool.get('id') != self._pool_id
-        ):
-            raise PoolMathValidationError('Unexpected pool identity')
+        select_history_pool(data, self._user_id, self._pool_id)
         return data
 
     @staticmethod
