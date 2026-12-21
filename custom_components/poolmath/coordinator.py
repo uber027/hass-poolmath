@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from datetime import UTC, datetime
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
@@ -43,6 +44,7 @@ class PoolMathUpdateCoordinator(DataUpdateCoordinator[PoolMathState]):
             config: Pool Math configuration
         """
         super().__init__(hass, LOG, name=DOMAIN, update_interval=config.update_interval)
+        self.last_successful_refresh: datetime | None = None
         self._client = client
         self._config = config
         self._previous_in_range: dict[str, bool] = {}
@@ -122,9 +124,11 @@ class PoolMathUpdateCoordinator(DataUpdateCoordinator[PoolMathState]):
             # check for range changes and fire events
             self._check_and_fire_events(json_data)
 
-            return PoolMathState(
+            state = PoolMathState(
                 json=json_data, last_updated=json_data.get('last_updated')
             )
+            self.last_successful_refresh = datetime.now(UTC)
+            return state
         except PoolMathTimeoutError as exc:
             LOG.warning('Timeout updating Pool Math data: %s', exc)
             raise UpdateFailed(f'Timeout error: {exc}') from exc
