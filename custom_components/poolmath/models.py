@@ -18,7 +18,7 @@ class PoolMathConfig:
     name: str = 'Pool'
     timeout: float = 15.0
     target: str = 'tfp'
-    update_interval: timedelta = field(default_factory=lambda: timedelta(minutes=8))
+    update_interval: timedelta = field(default_factory=lambda: timedelta(minutes=15))
     unit_of_measurement: str = UnitOfTemperature.FAHRENHEIT
 
     def validate(self) -> None:
