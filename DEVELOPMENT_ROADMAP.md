@@ -9,7 +9,7 @@ Status terms: **Implemented** means present in the branch; **Verified** means ex
 | ID | Work | Status | Test status | Dependencies / notes |
 |---|---|---|---|---|
 | R1 | Reliability, API validation, retry/backoff, and HA compatibility | In progress | Existing reliability tests present; not run here | Timestamp conversion exists in sensor.py; expand focused test verification when isolated runner is available |
-| R2 | Privacy-safe diagnostics and logging | In progress | Regression test added, not run here | Coordinator now omits exception details from logs and UpdateFailed messages; broader audit remains |
+| R2 | Privacy-safe diagnostics and logging | In progress | Regression tests added, not run here | Coordinator now omits exception details from logs and UpdateFailed messages; broader audit remains |
 | C1 | Pool configuration parsing, enums, units, and entities | In progress | Existing integration tests present; not run | Verify mappings from authoritative evidence; preserve unknown values |
 | T1 | TFP chemistry targets and dynamic target validation | In progress | Regression test added, not run here | Current FC defaults remain generic; authoritative CYA/surface guidance research still required |
 | M1 | Per-measurement freshness | In progress | Not run | API refresh time is separate from measurement timestamps |
