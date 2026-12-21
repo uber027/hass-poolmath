@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock, patch
 
+import pytest
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
 from homeassistant import config_entries
 from homeassistant.const import CONF_NAME, CONF_SCAN_INTERVAL
 from homeassistant.core import HomeAssistant
@@ -21,6 +24,16 @@ from custom_components.poolmath.const import (
 )
 
 
+pytestmark = pytest.mark.usefixtures('enable_custom_integrations')
+
+
+@pytest.fixture(autouse=True)
+def mock_setup_entry():
+    """Keep config flow tests independent from the network and platform setup."""
+    with patch('custom_components.poolmath.async_setup_entry', return_value=True):
+        yield
+
+
 async def test_form_user_step_shows_form(hass: HomeAssistant) -> None:
     """Test we get the form on initial user step."""
     result = await hass.config_entries.flow.async_init(
@@ -29,7 +42,7 @@ async def test_form_user_step_shows_form(hass: HomeAssistant) -> None:
 
     assert result['type'] == FlowResultType.FORM
     assert result['step_id'] == 'user'
-    assert result['errors'] == {}
+    assert not result['errors']
 
 
 async def test_form_user_step_with_valid_url(hass: HomeAssistant) -> None:
@@ -144,33 +157,3 @@ async def test_form_user_step_duplicate_entry(hass: HomeAssistant) -> None:
 
         assert result['type'] == FlowResultType.ABORT
         assert result['reason'] == 'already_configured'
-
-
-class MockConfigEntry:
-    """Mock ConfigEntry for testing."""
-
-    def __init__(
-        self,
-        *,
-        domain: str,
-        unique_id: str | None = None,
-        data: dict | None = None,
-    ) -> None:
-        """Initialize the mock config entry."""
-        self.domain = domain
-        self.unique_id = unique_id
-        self.data = data or {}
-        self.options = {}
-        self.entry_id = 'test_entry_id'
-        self.version = 1
-        self.minor_version = 1
-        self.source = 'user'
-        self.title = 'Pool Math'
-
-    def add_to_hass(self, hass: HomeAssistant) -> None:
-        """Add entry to Home Assistant."""
-        hass.config_entries._entries[self.entry_id] = self
-        if self.unique_id:
-            hass.config_entries._entries_index.setdefault(
-                self.domain, {}
-            )[self.unique_id] = self.entry_id

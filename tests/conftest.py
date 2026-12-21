@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Generator
+import asyncio
+from collections.abc import AsyncGenerator, Generator
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -20,6 +21,18 @@ from custom_components.poolmath.const import (
     DEFAULT_UPDATE_INTERVAL,
     DOMAIN,
 )
+
+
+@pytest.fixture(autouse=True)
+async def enable_event_loop_debug() -> AsyncGenerator[None]:
+    """Enable debugging on the event loop managed by pytest-asyncio."""
+    loop = asyncio.get_running_loop()
+    was_debug = loop.get_debug()
+    loop.set_debug(True)
+    try:
+        yield
+    finally:
+        loop.set_debug(was_debug)
 
 
 @pytest.fixture

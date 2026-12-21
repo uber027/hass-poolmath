@@ -5,9 +5,12 @@ from __future__ import annotations
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import pytest
+
 
 from custom_components.poolmath.client import (
     PoolMathClient,
+    PoolMathConnectionError,
     parse_pool,
 )
 
@@ -94,8 +97,8 @@ class TestPoolMathClient:
         mock_session_class.return_value = mock_session
 
         client = PoolMathClient(
-            user_id='test-user',
-            pool_id='test-pool',
+            user_id='test-user-id',
+            pool_id='test-pool-id',
         )
 
         result = await client.async_get_json()
@@ -146,14 +149,12 @@ class TestFetchIdsUsingShareUrl:
     @patch.object(PoolMathClient, 'async_fetch_data')
     async def test_fetch_exception(self, mock_fetch: AsyncMock) -> None:
         """Test handling of fetch exception."""
-        mock_fetch.side_effect = Exception('Network error')
+        mock_fetch.side_effect = PoolMathConnectionError('Network error')
 
-        user_id, pool_id = await PoolMathClient.fetch_ids_using_share_url(
-            'https://www.troublefreepool.com/mypool/abc123'
-        )
-
-        assert user_id is None
-        assert pool_id is None
+        with pytest.raises(PoolMathConnectionError):
+            await PoolMathClient.fetch_ids_using_share_url(
+                'https://www.troublefreepool.com/mypool/abc123'
+            )
 
     @patch.object(PoolMathClient, 'async_fetch_data')
     async def test_missing_pool_data(self, mock_fetch: AsyncMock) -> None:
@@ -223,3 +224,15 @@ class TestParseAttributes:
             'target_max': 0,
             'target_source': 'tfp',
         }
+
+
+async def test_log_callback_orders_mixed_timestamps(mock_pool_data):
+    """Order actual instants and preserve the raw timestamp for callbacks."""
+    overview = mock_pool_data['pools'][0]['pool']['overview']
+    newest = '2023-12-31T21:30:00-03:00'
+    overview.update(fcTs=1704067200, phTs=newest, taTs='2099-01-01T00:00:00')
+    client = PoolMathClient(user_id='test-user-id', pool_id='test-pool-id')
+    callback = AsyncMock()
+
+    assert await client.process_log_entry_callbacks(mock_pool_data, callback) == newest
+    assert ('ph', newest) in [call.args[:2] for call in callback.await_args_list]

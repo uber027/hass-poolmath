@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Any
 
 from homeassistant.components.sensor import (
@@ -26,7 +26,7 @@ from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .client import parse_pool
+from .client import measurement_datetime, parse_pool
 from .const import (
     ATTR_IN_RANGE,
     ATTR_LAST_LOGGED,
@@ -287,21 +287,6 @@ def get_device_info(
     )
 
 
-def _measurement_datetime(timestamp: Any) -> datetime | None:
-    """Parse epoch seconds or timezone-aware ISO 8601 timestamps."""
-    try:
-        if isinstance(timestamp, str):
-            parsed = datetime.fromisoformat(timestamp)
-            if parsed.tzinfo is None or parsed.utcoffset() is None:
-                return None
-            return parsed.astimezone(UTC)
-        if isinstance(timestamp, bool) or not isinstance(timestamp, (int, float)):
-            return None
-        return datetime.fromtimestamp(timestamp, tz=UTC)
-    except (ValueError, OSError, TypeError, OverflowError):
-        return None
-
-
 class PoolMathSensor(CoordinatorEntity[PoolMathUpdateCoordinator], SensorEntity):
     """Individual Pool Math sensor."""
 
@@ -362,8 +347,8 @@ class PoolMathSensor(CoordinatorEntity[PoolMathUpdateCoordinator], SensorEntity)
                     'cc': cc,
                     'calculated': True,
                 }
-                fc_date = _measurement_datetime(overview.get('fcTs'))
-                cc_date = _measurement_datetime(overview.get('ccTs'))
+                fc_date = measurement_datetime(overview.get('fcTs'))
+                cc_date = measurement_datetime(overview.get('ccTs'))
                 self._attr_extra_state_attributes.update({
                     'fc_last_measured': fc_date.isoformat() if fc_date else None,
                     'cc_last_measured': cc_date.isoformat() if cc_date else None,
@@ -383,7 +368,7 @@ class PoolMathSensor(CoordinatorEntity[PoolMathUpdateCoordinator], SensorEntity)
                 if timestamp is not None:
                     attrs[ATTR_LAST_UPDATED] = timestamp
 
-                measured = _measurement_datetime(timestamp)
+                measured = measurement_datetime(timestamp)
                 if measured is not None:
                     attrs[ATTR_LAST_LOGGED] = measured.isoformat()
                 attrs['last_measured'] = measured.isoformat() if measured else None

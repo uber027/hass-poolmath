@@ -68,7 +68,7 @@ async def test_coordinator_update_timeout(
     coordinator = PoolMathUpdateCoordinator(hass, mock_client, mock_config)
 
     with pytest.raises(UpdateFailed) as exc_info:
-        await coordinator.async_refresh()
+        await coordinator._async_update_data()
 
     assert 'Timeout' in str(exc_info.value)
 
@@ -84,7 +84,7 @@ async def test_coordinator_update_connection_error(
     coordinator = PoolMathUpdateCoordinator(hass, mock_client, mock_config)
 
     with pytest.raises(UpdateFailed) as exc_info:
-        await coordinator.async_refresh()
+        await coordinator._async_update_data()
 
     assert 'Connection' in str(exc_info.value)
 
@@ -100,7 +100,7 @@ async def test_coordinator_update_unexpected_error(
     coordinator = PoolMathUpdateCoordinator(hass, mock_client, mock_config)
 
     with pytest.raises(UpdateFailed) as exc_info:
-        await coordinator.async_refresh()
+        await coordinator._async_update_data()
 
     assert 'Unexpected' in str(exc_info.value)
     assert 'private-share-code' not in str(exc_info.value)

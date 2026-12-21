@@ -140,6 +140,8 @@ def test_total_chlorine_calculation(
 ) -> None:
     """Test that total chlorine is calculated correctly."""
     mock_coordinator = MagicMock()
+    overview = mock_pool_data['pools'][0]['pool']['overview']
+    overview.update(fcTs='2024-01-01T00:00:00Z', ccTs=1704068100)
     mock_coordinator.data = PoolMathState(json=mock_pool_data)
     mock_coordinator.last_update_success = True
 
@@ -150,14 +152,12 @@ def test_total_chlorine_calculation(
         calculated=True,
     )
 
-    # trigger update
-    sensor._handle_coordinator_update()
-
     # FC=5.0, CC=0.5, TC should be 5.5
     assert sensor.native_value == 5.5
     assert sensor.extra_state_attributes.get('calculated') is True
     assert sensor.extra_state_attributes.get('fc') == 5.0
     assert sensor.extra_state_attributes.get('cc') == 0.5
+    assert sensor.extra_state_attributes['last_measured'] == '2024-01-01T00:00:00+00:00'
 
 
 def test_sensor_availability(
@@ -176,11 +176,17 @@ def test_sensor_availability(
 
     assert sensor.available is True
 
-    # test unavailable when update fails
+    # A refresh failure retains the last known good reading.
     mock_coordinator.last_update_success = False
-    assert sensor.available is False
+    assert sensor.available is True
+    assert sensor.native_value == 5.0
 
-    # test unavailable when no data
-    mock_coordinator.last_update_success = True
     mock_coordinator.data = None
     assert sensor.available is False
+
+    # An entity with no cached reading starts unavailable.
+    assert not PoolMathSensor(
+        coordinator=mock_coordinator,
+        config=mock_config,
+        description=SENSOR_DESCRIPTIONS['fc'],
+    ).available

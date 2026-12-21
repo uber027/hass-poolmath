@@ -8,7 +8,7 @@ DOMAIN: Final = 'poolmath'
 ATTRIBUTION: Final = 'Data from Pool Math (Trouble Free Pool)'
 
 SHARE_URL_PATTERN: Final = (
-    r'https://(?:api\.poolmathapp\.com|troublefreepool\.com)/'
+    r'https://(?:api\.poolmathapp\.com|(?:www\.)?troublefreepool\.com)/'
     r'(?:share/|mypool/)([a-zA-Z0-9-]+)'
 )
 

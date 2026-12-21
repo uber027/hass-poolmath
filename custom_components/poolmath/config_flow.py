@@ -145,7 +145,7 @@ async def _process_share_url(
         }
 
     except Exception:
-        LOG.exception('Error processing Pool Math share URL')
+        LOG.warning('Unable to process Pool Math share URL')
         return flow.async_show_form(
             step_id=step_id,
             data_schema=flow.add_suggested_values_to_schema(
@@ -284,37 +284,18 @@ class PoolMathFlowHandler(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             share_url = user_input.get(CONF_SHARE_URL)
 
-            try:
-                result = await _process_share_url(self, 'user', share_url, user_input)
+            result = await _process_share_url(self, 'user', share_url, user_input)
 
-                if isinstance(result, dict) and CONF_USER_ID in result and CONF_POOL_ID in result:
-                    user_id = result[CONF_USER_ID]
-                    pool_id = result[CONF_POOL_ID]
+            if isinstance(result, dict) and CONF_USER_ID in result and CONF_POOL_ID in result:
+                user_id = result[CONF_USER_ID]
+                pool_id = result[CONF_POOL_ID]
 
-                    await self.async_set_unique_id(f'{user_id}-{pool_id}')
-                    self._abort_if_unique_id_configured()
+                await self.async_set_unique_id(f'{user_id}-{pool_id}')
+                self._abort_if_unique_id_configured()
 
-                    return self.async_create_entry(title=INTEGRATION_NAME, data=result)
+                return self.async_create_entry(title=INTEGRATION_NAME, data=result)
 
-                return result
-
-            except Exception:
-                LOG.exception('Error processing Pool Math share URL')
-                return self.async_show_form(
-                    step_id='user',
-                    data_schema=self.add_suggested_values_to_schema(
-                        _build_share_url_schema(),
-                        _build_suggested_values(
-                            share_url=share_url,
-                            name=user_input.get(CONF_NAME, DEFAULT_NAME),
-                            target=user_input.get(CONF_TARGET, DEFAULT_TARGET),
-                            scan_interval=user_input.get(
-                                CONF_SCAN_INTERVAL, DEFAULT_UPDATE_INTERVAL
-                            ),
-                        ),
-                    ),
-                    errors={'base': 'unknown_error'},
-                )
+            return result
 
         return _initial_form(self)
 

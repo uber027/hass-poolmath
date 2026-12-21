@@ -28,6 +28,21 @@ from .const import (
 LOG = logging.getLogger(__name__)
 
 
+def measurement_datetime(timestamp: Any) -> datetime | None:
+    """Parse epoch seconds or timezone-aware ISO 8601 timestamps."""
+    try:
+        if isinstance(timestamp, str):
+            parsed = datetime.fromisoformat(timestamp)
+            if parsed.tzinfo is None or parsed.utcoffset() is None:
+                return None
+            return parsed.astimezone(UTC)
+        if isinstance(timestamp, bool) or not isinstance(timestamp, (int, float)):
+            return None
+        return datetime.fromtimestamp(timestamp, tz=UTC)
+    except (ValueError, OSError, TypeError, OverflowError):
+        return None
+
+
 class PoolMathError(Exception):
     """Base exception for Pool Math client."""
 
@@ -349,9 +364,10 @@ class PoolMathClient:
         self,
         poolmath_json: dict[str, Any],
         async_callback: Callable[
-            [str, int | None, float, dict[str, Any], dict[str, Any]], Awaitable[None]
+            [str, str | int | float | None, float, dict[str, Any], dict[str, Any]],
+            Awaitable[None],
         ],
-    ) -> int | None:
+    ) -> str | int | float | None:
         """Call provided async callback once for each type of log entry.
 
         Args:
@@ -368,7 +384,8 @@ class PoolMathClient:
         if not pool:
             return None
 
-        latest_timestamp: int | None = None
+        latest_timestamp: str | int | float | None = None
+        latest_datetime: datetime | None = None
         overview = pool.get('overview')
         if not overview:
             return None
@@ -393,7 +410,11 @@ class PoolMathClient:
 
             # find the timestamp of the most recent measurement update
             timestamp = attr.get(ATTR_LAST_UPDATED)
-            if timestamp and (not latest_timestamp or timestamp > latest_timestamp):
+            normalized_timestamp = measurement_datetime(timestamp)
+            if normalized_timestamp and (
+                latest_datetime is None or normalized_timestamp > latest_datetime
+            ):
+                latest_datetime = normalized_timestamp
                 latest_timestamp = timestamp
 
             # update the sensor
