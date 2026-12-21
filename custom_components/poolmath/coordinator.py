@@ -22,6 +22,7 @@ from .const import (
     EVENT_CHEMISTRY_OUT_OF_RANGE,
 )
 from .models import PoolMathConfig, PoolMathState
+from .pool_configuration import PoolConfiguration
 from .targets import CHEMISTRY_SENSORS_WITH_TARGETS, get_target_range
 
 LOG = logging.getLogger(__name__)
@@ -45,6 +46,7 @@ class PoolMathUpdateCoordinator(DataUpdateCoordinator[PoolMathState]):
         """
         super().__init__(hass, LOG, name=DOMAIN, update_interval=config.update_interval)
         self.last_successful_refresh: datetime | None = None
+        self.pool_configuration: PoolConfiguration | None = None
         self._client = client
         self._config = config
         self._previous_in_range: dict[str, bool] = {}
@@ -121,12 +123,16 @@ class PoolMathUpdateCoordinator(DataUpdateCoordinator[PoolMathState]):
         try:
             json_data = await self._client.async_get_json()
 
+            pool = parse_pool(json_data)
+            configuration = PoolConfiguration.from_api(pool) if pool else None
+
             # check for range changes and fire events
             self._check_and_fire_events(json_data)
 
             state = PoolMathState(
                 json=json_data, last_updated=json_data.get('last_updated')
             )
+            self.pool_configuration = configuration
             self.last_successful_refresh = datetime.now(UTC)
             return state
         except PoolMathTimeoutError as exc:
