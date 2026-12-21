@@ -20,6 +20,7 @@ from homeassistant.const import (
     UnitOfVolumeFlowRate,
 )
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -404,6 +405,7 @@ class PoolMathSensor(CoordinatorEntity[PoolMathUpdateCoordinator], SensorEntity)
 class PoolMathRefreshSensor(CoordinatorEntity[PoolMathUpdateCoordinator], SensorEntity):
     """Timestamp of the last successful API refresh."""
 
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_has_entity_name = True
     _attr_name = 'Last successful API refresh'
     _attr_device_class = SensorDeviceClass.TIMESTAMP
