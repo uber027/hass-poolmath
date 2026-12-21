@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from math import isfinite
 from enum import StrEnum
 from typing import Any, Final
 
@@ -236,29 +237,52 @@ def get_target_range(
         or None if no targets defined for this sensor
     """
     result: dict[str, float] = {}
+    prefix = 'bor' if sensor_key == 'borate' else sensor_key
 
-    # check API data for pool-specific targets
-    if api_data:
-        api_min = api_data.get(f'{sensor_key}Min')
-        api_max = api_data.get(f'{sensor_key}Max')
-        api_target = api_data.get(f'{sensor_key}Target')
+    # Explicit malformed values must not silently produce fallback alerts.
+    for suffix, key in (
+        ('Min', ATTR_TARGET_MIN),
+        ('Max', ATTR_TARGET_MAX),
+        ('Target', 'target'),
+    ):
+        value = (api_data or {}).get(f'{prefix}{suffix}')
+        if value is None and prefix != sensor_key:
+            value = (api_data or {}).get(f'{sensor_key}{suffix}')
+        if value is None:
+            continue
+        if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+            return None
+        try:
+            number = float(value)
+        except (ValueError, TypeError, OverflowError):
+            return None
+        if not isfinite(number) or (sensor_key != 'csi' and number < 0):
+            return None
+        result[key] = number
 
-        if api_min is not None:
-            result[ATTR_TARGET_MIN] = float(api_min)
-        if api_max is not None:
-            result[ATTR_TARGET_MAX] = float(api_max)
-        if api_target is not None:
-            result['target'] = float(api_target)
-
-    # fall back to profile targets if API data missing
     profile_targets = get_sensor_targets(target_profile)
-    if profile_targets and sensor_key in profile_targets:
-        sensor_targets = profile_targets[sensor_key]
-        if ATTR_TARGET_MIN not in result and ATTR_TARGET_MIN in sensor_targets:
-            result[ATTR_TARGET_MIN] = sensor_targets[ATTR_TARGET_MIN]
-        if ATTR_TARGET_MAX not in result and ATTR_TARGET_MAX in sensor_targets:
-            result[ATTR_TARGET_MAX] = sensor_targets[ATTR_TARGET_MAX]
-        if 'target' not in result and 'target' in sensor_targets:
-            result['target'] = sensor_targets['target']
+    fallback = (profile_targets or {}).get(sensor_key, {})
+    for key in (ATTR_TARGET_MIN, ATTR_TARGET_MAX):
+        if key in fallback:
+            result.setdefault(key, fallback[key])
 
-    return result if result else None
+    lower = result.get(ATTR_TARGET_MIN)
+    upper = result.get(ATTR_TARGET_MAX)
+    if lower is not None and upper is not None and lower > upper:
+        return None
+
+    if 'target' not in result and 'target' in fallback:
+        candidate = fallback['target']
+        if (lower is None or candidate >= lower) and (
+            upper is None or candidate <= upper
+        ):
+            result['target'] = candidate
+
+    target = result.get('target')
+    if target is not None and (
+        (lower is not None and target < lower)
+        or (upper is not None and target > upper)
+    ):
+        return None
+
+    return result or None
